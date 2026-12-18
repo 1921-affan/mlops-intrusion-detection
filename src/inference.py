@@ -41,7 +41,7 @@ CONFIG_PATH = Path("configs/config.yaml")
 MODEL_NAME = "model_top20"
 MODEL_ALIAS = "production"
 
-# ⚠️ MUST MATCH TRAINING ORDER EXACTLY
+# ⚠️ MUST MATCH THE MODEL'S TRAINING ORDER EXACTLY (same as exported_model/top_features.json)
 FEATURE_COLUMNS = [
     "sttl",
     "ct_dst_sport_ltm",
@@ -50,24 +50,24 @@ FEATURE_COLUMNS = [
     "proto_enc",
     "smean",
     "ct_srv_dst",
-    "ct_srv_src",
-    "sbytes_log",
-    "synack",
     "service_enc",
-    "dbytes",
-    "ct_dst_src_ltm",
-    "dload",
+    "ct_srv_src",
+    "synack",
     "ct_dst_ltm",
+    "ct_dst_src_ltm",
+    "sbytes_log",
+    "dbytes",
     "dmean",
-    "rate",
     "ct_src_ltm",
-    "sinpkt",
-    "sload",
+    "dload",
+    "rate",
     "dur",
-    "dttl",
-    "spkts",
     "sjit",
+    "sinpkt",
     "tcprtt",
+    "spkts",
+    "sload",
+    "dloss",
 ]
 
 _model = None
@@ -84,12 +84,21 @@ def load_config() -> dict:
     return _config
 
 
+# Model shipped inside the project (src/exported_model). If present it is used
+# directly; otherwise the model is loaded from the MLflow registry as before.
+LOCAL_MODEL_DIR = Path(__file__).resolve().parent / "exported_model"
+
+
 def load_model():
     global _model
     if _model is None:
-        model_uri = f"models:/{MODEL_NAME}@{MODEL_ALIAS}"
-        logger.info("Loading model from MLflow: %s", model_uri)
-        _model = mlflow.sklearn.load_model(model_uri)
+        if (LOCAL_MODEL_DIR / "MLmodel").exists():
+            logger.info("Loading model from local folder: %s", LOCAL_MODEL_DIR)
+            _model = mlflow.sklearn.load_model(str(LOCAL_MODEL_DIR))
+        else:
+            model_uri = f"models:/{MODEL_NAME}@{MODEL_ALIAS}"
+            logger.info("Loading model from MLflow: %s", model_uri)
+            _model = mlflow.sklearn.load_model(model_uri)
     return _model
 
 
